@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Texas rainbow trout stocking map 2026–27</title>
+<meta name="description" content="Interactive map of every Texas Parks and Wildlife rainbow trout stocking site for the 2026–27 season: dates, fish counts, month and region filters, colour coded by upcoming stockings.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2213%22 fill=%22%23e23d5a%22 stroke=%22%23163f52%22 stroke-width=%224%22/%3E%3C/svg%3E">
+<meta name="claude:search" content="An interactive map of every Texas Parks and Wildlife rainbow trout stocking site for the 2026–2027 winter season. Filter sites by month, region, upcoming status or name, and click a site for every scheduled stocking date, fish count, hatchery and directions. Markers are colour coded by how soon the next stocking is, on a drawn map of Texas counties. Also called a trout stocking schedule, fishing calendar or stocking locator.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7f8,#0c1a22);--panel:light-dark(#ffffff,#122631);--ink:light-dark(#10232d,#e6eef1);--mute:light-dark(#4f6470,#9db1bb);
+--line:light-dark(#d5dfe3,#25404d);--land:light-dark(#fbfcf9,#163240);--county:light-dark(#d9e3e3,#24495a);--state:light-dark(#2b4b58,#8fb3c2);
+--water:light-dark(#dcebf0,#0a151c);--band:light-dark(#163f52,#0f2f3e);
+--now:#e23d5a;--soon:#f08a24;--later:#2b78c4;--done:light-dark(#9aa6ad,#5d6f78);--tbd:#8a5cc7}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--soon);outline-offset:2px}
+.wrap{max-width:1480px;margin:0 auto;padding:0 16px}
+header{background:var(--band);color:#eef6f8;padding:20px 0 18px}
+header h1{font-size:clamp(30px,4.6vw,50px);font-weight:700}
+header p{margin:6px 0 0;color:#bcd3db;max-width:70ch}
+.stats{display:flex;flex-wrap:wrap;gap:10px 34px;margin-top:16px}
+.stats div{display:flex;flex-direction:column}
+.stats b{font:700 clamp(26px,3.4vw,36px)/1 "Barlow Condensed",sans-serif;color:#fff}
+.stats span{font-size:14px;color:#a9c4cd}
+.stats .hot b{color:#ff7d92}
+.bar{background:var(--panel);border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;padding:10px 16px}
+.grp{display:flex;flex-direction:column;gap:4px}
+.grp>label,.grp>span{font-size:13px;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:4px 12px;border:1px solid var(--line);background:var(--bg);border-radius:22px;cursor:pointer;display:flex;align-items:center;gap:7px;font-weight:500;font-size:15px}
+.chip small{color:var(--mute);font-size:13px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.chip[aria-pressed=true] small{color:inherit;opacity:.75}
+.dot{width:13px;height:13px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+select,input[type=search],input[type=date]{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 10px}
+input[type=search]{width:min(260px,80vw)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:0;height:88vh;min-height:560px}
+#map{height:100%;background:var(--water)}
+aside{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+.ahead{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ahead h2{font-size:22px}
+.ahead span{color:var(--mute);font-size:14px}
+#sort{min-height:40px;font-size:15px}
+#list{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1}
+#list li{border-bottom:1px solid var(--line)}
+#list button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:4px 10px;width:100%;padding:10px 16px;cursor:pointer;align-items:start}
+#list button:hover,#list button:focus-visible{background:var(--bg)}
+#list button:focus-visible{outline:3px solid var(--soon);outline-offset:-3px}
+#list .dot{margin-top:5px}
+#list .nm{font-weight:600;line-height:1.25}
+#list .sub{grid-column:2/4;font-size:14px;color:var(--mute)}
+#list .nx{font-size:14px;text-align:end;white-space:nowrap;font-weight:600}
+.empty{padding:24px 16px;color:var(--mute)}
+.leaflet-container{font:inherit;background:var(--water)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink)}
+.leaflet-popup-content{margin:14px 16px;font-size:15px;line-height:1.45;width:min(320px,74vw)!important}
+.pop h3{margin:0 0 2px;font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.pop .where{color:var(--mute);font-size:14px;margin-bottom:8px}
+.pop .tot{display:flex;gap:18px;margin:8px 0}
+.pop .tot b{display:block;font:700 24px/1 "Barlow Condensed",sans-serif}
+.pop .tot span{font-size:13px;color:var(--mute)}
+.pop table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.pop td{padding:4px 2px;border-top:1px solid var(--line)}
+.pop td:last-child{text-align:end;color:var(--mute)}
+.pop .st{display:inline-flex;align-items:center;gap:6px}
+.pop .st i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.pop .in td{font-weight:600}
+.pop p{margin:6px 0;font-size:14px}
+.pop .note{font-size:13px;color:var(--mute)}
+.pop .warn{font-size:13px;background:light-dark(#fff3df,#3a2a12);padding:6px 8px;border-radius:6px}
+.city{font:600 12px/1 Barlow,sans-serif;color:var(--mute);white-space:nowrap;text-shadow:0 0 3px var(--land),0 0 3px var(--land);pointer-events:none}
+.city::before{content:"";display:inline-block;width:5px;height:5px;background:var(--mute);border-radius:50%;margin-right:4px;vertical-align:middle}
+.rlab{font:700 13px/1 "Barlow Condensed",sans-serif;color:var(--state);opacity:.55;white-space:nowrap;pointer-events:none;text-transform:none}
+footer{background:var(--band);color:#bcd3db;padding:22px 0 30px;font-size:14px}
+footer h2{color:#fff;font-size:22px;margin-bottom:8px}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:18px 36px}
+footer p{margin:4px 0}
+footer ul{margin:4px 0;padding-left:18px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);height:auto}#map{height:62vh;min-height:380px}aside{border-left:0;border-top:1px solid var(--line);max-height:none}#list{max-height:70vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1 id="headline">Texas rainbow trout stocking, 2026–27 season</h1>
+<p>Every site on Texas Parks and Wildlife's winter trout schedule, from Dallas–Fort Worth to El Paso. Pick a month or region, then tap a marker for all of its stocking dates and fish counts.</p>
+<div class="stats" id="stats"></div>
+</div></header>
+
+<div class="bar"><div class="wrap ctl">
+<div class="grp"><span>Month</span><div class="chips" id="months"></div></div>
+<div class="grp"><span>Next stocking</span><div class="chips" id="statuses"></div></div>
+<div class="grp"><label for="region">Region</label><select id="region"><option value="">All regions</option></select></div>
+<div class="grp"><label for="q">Find a site or city</label><input id="q" type="search" placeholder="e.g. Waco, Canyon, Tyler" autocomplete="off"></div>
+<div class="grp"><label for="asof">Colour as of</label><input id="asof" type="date" min="2026-11-01" max="2027-03-31"></div>
+</div></div>
+
+<main>
+<div id="map" role="application" aria-label="Map of Texas trout stocking sites"></div>
+<aside>
+<div class="ahead"><h2 id="count">Sites</h2>
+<select id="sort" aria-label="Sort list"><option value="next">Soonest stocking</option><option value="name">Name A–Z</option><option value="fish">Most trout</option><option value="city">City</option></select></div>
+<ul id="list"></ul>
+</aside>
+</main>
+
+<footer><div class="wrap cols">
+<div><h2>About this data</h2>
+<p>Sites, dates, totals and hatcheries come from TPWD's <a href="https://tpwd.texas.gov/fishboat/fish/management/stocking/trout_stocking.phtml">2026–2027 Trout Stocking Schedule</a>, read on December 25, 2026. TPWD publishes one total per site and spreads it across that site's dates, so the per-date counts here are that total divided evenly, marked ≈.</p>
+<p>Dates can change at the last minute because of weather. Most stockings happen between 8 a.m. and 2 p.m.; exact times are not published. Check TPWD's page before you go.</p></div>
+<div><h2>How locations were placed</h2>
+<p>TPWD lists names and cities but no coordinates. Each site was matched to OpenStreetMap and checked against its listed city. Each popup says how exact its pin is: the pond or water itself, the park it sits in, or the town centre when no closer match could be verified.</p>
+<p>An independent map built from TPWD's public schedule; not an official TPWD site.</p>
+<p>Rules: daily bag 5 trout, no minimum length. You need a freshwater endorsement except inside state parks and under age 17.</p></div>
+<div><h2>Hatcheries</h2><ul id="hatch"></ul>
+<p>Neighborhood Fishin' ponds (marked ✱) are stocked about every two weeks.</p></div>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="tx.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const S = window.SITES, TX = window.TX;
+const HATCH = {AEW:['A.E. Wood Fish Hatchery, San Marcos','(512) 353-0572'],ETFH:['East Texas State Fish Hatchery, Jasper','(409) 698-2052'],PK:['Possum Kingdom Fish Hatchery, Graford','(940) 779-2301'],TFFC:['Texas Freshwater Fisheries Center, Athens','(903) 676-2277']};
+const MONTHS = [['all','All'],[10,'Nov'],[11,'Dec'],[0,'Jan'],[1,'Feb'],[2,'Mar']];
+const STAT = {now:['This week','var(--now)'],soon:['Within 30 days','var(--soon)'],later:['Later','var(--later)'],done:['Done for season','var(--done)']};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => n.toLocaleString('en-US');
+const pd = s => { const m = /^(\d+)\/(\d+)\/(\d{4})$/.exec(s); return m ? new Date(+m[3], m[1]-1, +m[2]) : null; };
+const fd = d => d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+const fds = d => d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const DAY = 864e5;
+
+/* county + region from the county polygons */
+const inRing = (x,y,r) => { let c=false; for (let i=0,j=r.length-2;i<r.length;j=i,i+=2){ const xi=r[i],yi=r[i+1],xj=r[j],yj=r[j+1]; if(((yi>y)!==(yj>y)) && x<(xj-xi)*(y-yi)/(yj-yi)+xi) c=!c; } return c; };
+const inPoly = (x,y,p) => p.some(poly => inRing(x,y,poly[0]) && !poly.slice(1).some(h => inRing(x,y,h)));
+const countyOf = (lon,lat) => (TX.counties.find(c => inPoly(lon,lat,c[1])) || [''])[0];
+const R = {
+ 'Dallas–Fort Worth':'Collin Dallas Denton Ellis Hood Hunt Johnson Kaufman Parker Rockwall Tarrant Wise',
+ 'Houston & Upper Coast':'Harris Fort Bend Montgomery Brazoria Galveston Chambers Liberty Waller Austin Jefferson Orange Hardin Matagorda Wharton',
+ 'Austin, San Antonio & Hill Country':'Travis Williamson Hays Bastrop Caldwell Bexar Comal Guadalupe Kendall Kerr Bandera Gillespie Blanco Burnet Llano Mason Kimble Real Uvalde Medina Edwards Menard Wilson Kendall Gonzales',
+ 'Central Texas':'McLennan Bell Coryell Bosque Limestone Falls Brazos Robertson Milam Leon Somervell Erath Hamilton Lampasas Burleson Hill Navarro Freestone',
+ 'East Texas':'Smith Gregg Harrison Bowie Titus Camp Wood Henderson Anderson Van Zandt Hopkins Nacogdoches Angelina Jasper Tyler Delta Lamar Rains Franklin Morris Cass Marion Upshur Rusk Panola Cherokee Houston Trinity Polk Walker San Jacinto Shelby Sabine Newton Red River',
+ 'North Texas & Big Country':'Grayson Cooke Fannin Wichita Archer Clay Young Jack Palo Pinto Stephens Shackelford Taylor Jones Haskell Throckmorton Baylor Knox Callahan Brown Coleman Eastland Wilbarger Montague',
+ 'Panhandle & South Plains':'Potter Randall Deaf Smith Gray Dallam Hartley Hutchinson Moore Carson Hale Hockley Lubbock Lamb Lynn Swisher Castro Parmer Ochiltree Hemphill Wheeler Donley Floyd Crosby Terry',
+ 'West Texas & Permian Basin':'Midland Ector Andrews Howard Ward Crane Winkler El Paso Brewster Presidio Jeff Davis Pecos Reeves Tom Green Irion Coke Mitchell Scurry Dawson Martin Glasscock Sterling Concho Runnels Upton Reagan Crockett Sutton Schleicher Nolan',
+ 'South Texas & Coastal Bend':'Nueces San Patricio Live Oak Victoria Maverick Bee Jim Wells Kleberg Webb Atascosa Karnes DeWitt Goliad Refugio Calhoun Jackson Lavaca Hidalgo Cameron Frio Zavala Dimmit La Salle McMullen Duval'
+};
+const C2R = {}; for (const [r,l] of Object.entries(R)) for (const c of l.split(/ (?=[A-Z])/)) C2R[c]=r;
+// handle two-word counties split above
+for (const [r,l] of Object.entries(R)) for (const c of ['Fort Bend','Van Zandt','Palo Pinto','Deaf Smith','El Paso','Jeff Davis','Tom Green','Live Oak','Jim Wells','La Salle','San Patricio','San Jacinto','Red River']) if (l.includes(c)) C2R[c]=r;
+const REGIONS = Object.keys(R);
+const regionOf = (c,lat,lon) => C2R[c] || (lon < -100.5 ? (lat > 33 ? 'Panhandle & South Plains' : 'West Texas & Permian Basin') : lat < 29.3 ? 'South Texas & Coastal Bend' : lon > -96 ? 'East Texas' : 'Central Texas');
+
+const sites = S.map((s,i) => {
+  const ds = s.dates.map(t => ({t, d: pd(t)}));
+  const per = Math.round(s.total / s.dates.length);
+  const county = s.county || countyOf(s.lon, s.lat);
+  return {...s, i, ds, per, county, region: s.region || regionOf(county, s.lat, s.lon), nf: /\*/.test(s.name), label: s.name.replace(/\*/g,'').trim()};
+});
+
+/* sites that share one pin (two ponds in one park, or one town centre) are fanned out slightly so each stays clickable */
+const groups = {};
+sites.forEach(s => (groups[s.lat + ',' + s.lon] ||= []).push(s));
+Object.values(groups).filter(g => g.length > 1).forEach(g => g.forEach((s, k) => {
+  const a = 2 * Math.PI * k / g.length, r = 0.0025;
+  s.lat += r * Math.sin(a); s.lon += r * Math.cos(a) / Math.cos(s.lat * Math.PI / 180);
+}));
+
+/* state */
+let asof = new Date(); asof = new Date(asof.getFullYear(), asof.getMonth(), asof.getDate());
+const st = {month:'all', status:new Set(), region:'', q:'', sort:'next'};
+try { const v = JSON.parse(localStorage.getItem('trout-map') || '{}'); if (v.sort) st.sort = v.sort; if (v.region) st.region = v.region; } catch(e) {}
+const save = () => { try { localStorage.setItem('trout-map', JSON.stringify({sort:st.sort, region:st.region})); } catch(e) {} };
+
+const statusOf = d => { if (!d) return 'later'; const days = Math.round((d - asof)/DAY); return days < 0 ? 'past' : days <= 7 ? 'now' : days <= 30 ? 'soon' : 'later'; };
+const nextOf = s => s.ds.find(x => x.d && x.d >= asof) || (s.ds.some(x => !x.d) ? {t:'TBD', d:null, tbd:true} : null);
+const siteStatus = s => { const n = nextOf(s); return !n ? 'done' : n.tbd ? 'later' : statusOf(n.d); };
+
+/* map */
+const map = L.map('map', {zoomSnap:.25, minZoom:5, maxZoom:15, attributionControl:true, preferCanvas:true}).setView([31.2,-99.3], 6);
+map.attributionControl.setPrefix(false).addAttribution('Counties: US Census via us-atlas · Sites: TPWD · Pins: OpenStreetMap');
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const toLL = r => { const o=[]; for (let i=0;i<r.length;i+=2) o.push([r[i+1], r[i]]); return o; };
+const countyLayer = L.layerGroup().addTo(map), siteLayer = L.layerGroup().addTo(map), labelLayer = L.layerGroup().addTo(map);
+let stateLine;
+function drawBase(){
+  countyLayer.clearLayers();
+  const cs = TX.counties.map(c => L.polygon(c[1].map(p => p.map(toLL)), {color:css('--county'), weight:.8, fillColor:css('--land'), fillOpacity:1, interactive:false}));
+  cs.forEach(p => p.addTo(countyLayer));
+  stateLine = L.polygon(TX.state.map(p => p.map(toLL)), {color:css('--state'), weight:2, fill:false, interactive:false}).addTo(countyLayer);
+}
+drawBase();
+map.setMaxBounds(stateLine.getBounds().pad(.35));
+map.fitBounds(stateLine.getBounds(), {padding:[10,10]});
+const CITIES = [['Dallas',32.78,-96.8],['Fort Worth',32.75,-97.33],['Houston',29.76,-95.37],['San Antonio',29.42,-98.49],['Austin',30.27,-97.74],['El Paso',31.76,-106.49],['Amarillo',35.22,-101.83],['Lubbock',33.58,-101.86],['Midland',32.0,-102.08],['Abilene',32.45,-99.73],['Waco',31.55,-97.15],['Tyler',32.35,-95.3],['Corpus Christi',27.8,-97.4],['Beaumont',30.08,-94.13],['Wichita Falls',33.91,-98.49],['San Angelo',31.46,-100.44],['Laredo',27.53,-99.48],['Brownsville',25.9,-97.5],['Texarkana',33.43,-94.05],['Alpine',30.36,-103.66]];
+CITIES.forEach(([n,a,o]) => L.marker([a,o], {icon:L.divIcon({className:'city', html:esc(n), iconSize:null, iconAnchor:[3,6]}), interactive:false, keyboard:false}).addTo(labelLayer));
+
+const markers = sites.map(s => {
+  const m = L.circleMarker([s.lat, s.lon], {radius: 6, weight: 1.5, color:'#fff', fillOpacity:.95});
+  m.bindPopup(() => popup(s), {maxWidth:360, autoPanPadding:[20,20]});
+  m.bindTooltip(s.label, {direction:'top', offset:[0,-6]});
+  m.on('click', () => markActive(s.i));
+  return m;
+});
+const col = k => css({now:'--now',soon:'--soon',later:'--later',done:'--done'}[k]);
+const radius = s => Math.max(5, Math.min(13, 3 + Math.sqrt(s.total)/9));
+
+function popup(s){
+  const n = nextOf(s);
+  const rows = s.ds.map(x => {
+    const k = x.d ? (x.d < asof ? 'past' : statusOf(x.d)) : 'later';
+    const inM = st.month === 'all' || (x.d && x.d.getMonth() === st.month);
+    const c = k === 'past' ? 'var(--done)' : STAT[k][1];
+    return `<tr class="${inM && st.month!=='all' ? 'in' : ''}"><td><span class="st"><i style="background:${c}"></i>${x.d ? esc(fd(x.d)) : 'Date to be announced'}</span></td><td>≈ ${fmt(s.per)} trout</td></tr>`;
+  }).join('');
+  const h = s.hatchery.split(',').map(c => c.trim()).map(c => { const k = c.replace(/\s*\(.*\)/,''); return HATCH[k] ? `${esc(HATCH[k][0])}${c!==k?' '+esc(c.slice(k.length).trim()):''}` : esc(c); }).join('; ');
+  const acc = {site:'Pin is on the stocked water itself.', park:'Pin is on the park that holds this water.', city:'Pin is at the town centre: no closer location could be verified.'}[s.acc] || '';
+  const ns = n ? (n.tbd ? 'Next: date to be announced' : `Next: ${fd(n.d)}`) : 'All stockings done for this season';
+  return `<div class="pop"><h3>${esc(s.label)}${s.nf ? ' ✱' : ''}</h3>
+  <div class="where">${esc(s.city)}${s.county ? ` · ${esc(s.county)} County` : ''} · ${esc(s.region)}</div>
+  <div class="tot"><div><b>${fmt(s.total)}</b><span>trout this season</span></div><div><b>${s.dates.length}</b><span>stocking${s.dates.length>1?'s':''}</span></div></div>
+  <p><strong>${esc(ns)}</strong></p>
+  <table>${rows}</table>
+  ${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}
+  ${s.dirs ? `<p><strong>Directions:</strong> ${esc(s.dirs)}</p>` : ''}
+  <p class="note">Hatchery: ${h}${s.nf ? '. Neighborhood Fishin\' pond.' : ''}</p>
+  <p class="note">${esc(acc)} <a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=15/${s.lat}/${s.lon}">Open in OpenStreetMap</a> · <a href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}">Google Maps</a></p></div>`;
+}
+
+/* controls */
+const $ = id => document.getElementById(id);
+const monthEl = $('months'), statEl = $('statuses');
+REGIONS.forEach(r => $('region').insertAdjacentHTML('beforeend', `<option>${esc(r)}</option>`));
+$('region').value = st.region; $('sort').value = st.sort; $('asof').value = iso(asof);
+const hatchCodes = [...new Set(sites.flatMap(s => s.hatchery.split(',').map(c => c.trim().replace(/\s*\(.*\)/,''))))];
+$('hatch').innerHTML = hatchCodes.filter(c => HATCH[c]).map(c => `<li>${esc(c)}: ${esc(HATCH[c][0])}, ${esc(HATCH[c][1])}</li>`).join('');
+
+function matches(s, ignore){
+  if (st.region && s.region !== st.region) return false;
+  if (st.q) { const q = st.q.toLowerCase(); if (!(s.label + ' ' + s.city + ' ' + s.county).toLowerCase().includes(q)) return false; }
+  if (ignore !== 'month' && st.month !== 'all' && !s.ds.some(x => x.d && x.d.getMonth() === st.month)) return false;
+  if (ignore !== 'status' && st.status.size && !st.status.has(siteStatus(s))) return false;
+  return true;
+}
+function chips(){
+  monthEl.innerHTML = MONTHS.map(([v,l]) => {
+    const n = sites.filter(s => matches(s,'month') && (v==='all' || s.ds.some(x => x.d && x.d.getMonth()===v))).length;
+    return `<button class="chip" data-m="${v}" aria-pressed="${st.month===v}">${l} <small>${n}</small></button>`;
+  }).join('');
+  statEl.innerHTML = Object.entries(STAT).map(([k,[l,c]]) => {
+    const n = sites.filter(s => matches(s,'status') && siteStatus(s)===k).length;
+    return `<button class="chip" data-s="${k}" aria-pressed="${st.status.has(k)}"><span class="dot" style="background:${c}"></span>${l} <small>${n}</small></button>`;
+  }).join('');
+}
+monthEl.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; st.month = b.dataset.m==='all' ? 'all' : +b.dataset.m; render(); });
+statEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const k=b.dataset.s; st.status.has(k) ? st.status.delete(k) : st.status.add(k); render(); });
+$('region').addEventListener('change', e => { st.region = e.target.value; save(); render(true); });
+$('q').addEventListener('input', e => { st.q = e.target.value.trim(); render(); });
+$('sort').addEventListener('change', e => { st.sort = e.target.value; save(); render(); });
+$('asof').addEventListener('change', e => { const d = /^(\d{4})-(\d\d)-(\d\d)$/.exec(e.target.value); if (d) { asof = new Date(+d[1], d[2]-1, +d[3]); render(); } });
+
+let active = -1;
+function markActive(i){ active = i; document.querySelectorAll('#list button').forEach(b => b.setAttribute('aria-current', b.dataset.i==i)); }
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const s = sites[+b.dataset.i], m = markers[s.i];
+  map.flyTo([s.lat, s.lon], Math.max(map.getZoom(), 11), {duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : .8});
+  map.once('moveend', () => m.openPopup()); markActive(s.i);
+  if (innerWidth <= 900) $('map').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+function stats(){
+  const all = sites.flatMap(s => s.ds.filter(x => x.d).map(x => ({s, d:x.d})));
+  const up = all.filter(x => x.d >= asof).sort((a,b) => a.d - b.d);
+  const wk = up.filter(x => (x.d - asof)/DAY <= 7);
+  const fishLeft = up.reduce((a,x) => a + x.s.per, 0);
+  const nextD = up[0]?.d;
+  const nextSites = nextD ? up.filter(x => +x.d === +nextD) : [];
+  $('headline').textContent = wk.length ? `${new Set(wk.map(x=>x.s.i)).size} Texas trout sites get stocked in the next 7 days` : nextD ? `Next Texas trout stocking: ${fd(nextD)}` : 'The 2026–27 Texas trout season is complete';
+  const total = sites.reduce((a,s) => a+s.total, 0);
+  $('stats').innerHTML = [
+    [fmt(sites.length),'stocking sites statewide'],
+    [fmt(total),'trout scheduled'],
+    [fmt(all.length),'stocking trips, Nov 24 – Mar 7'],
+    [nextD ? fds(nextD) : '—', nextD ? `next stocking · ${nextSites.length} site${nextSites.length>1?'s':''}` : 'no stockings left', 'hot'],
+    ['≈ ' + fmt(fishLeft), 'trout still to come']
+  ].map(([b,t,c]) => `<div class="${c||''}"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+}
+
+function render(fit){
+  chips(); stats();
+  siteLayer.clearLayers();
+  const vis = sites.filter(s => matches(s));
+  const rank = {now:0, soon:1, later:2, done:3};
+  vis.forEach(s => { const k = siteStatus(s); markers[s.i].setStyle({fillColor:col(k), radius:radius(s), color: css('--panel')}); markers[s.i].addTo(siteLayer); if (k!=='done') markers[s.i].bringToFront(); });
+  vis.filter(s => siteStatus(s)==='now').forEach(s => markers[s.i].bringToFront());
+  const nk = s => { const n = nextOf(s); return n ? (n.d ? +n.d : 9e15) : 1e16; };
+  const by = {next:(a,b) => nk(a)-nk(b) || a.label.localeCompare(b.label), name:(a,b)=>a.label.localeCompare(b.label), fish:(a,b)=>b.total-a.total, city:(a,b)=>a.city.localeCompare(b.city)||a.label.localeCompare(b.label)}[st.sort];
+  vis.sort(by);
+  $('count').textContent = `${vis.length} site${vis.length===1?'':'s'}`;
+  $('list').innerHTML = vis.length ? vis.map(s => {
+    const k = siteStatus(s), n = nextOf(s);
+    const md = st.month==='all' ? null : s.ds.filter(x => x.d && x.d.getMonth()===st.month).map(x => fds(x.d)).join(', ');
+    const nx = n ? (n.tbd ? 'TBD' : fds(n.d)) : 'Done';
+    return `<li><button data-i="${s.i}" aria-current="${s.i===active}"><span class="dot" style="background:${STAT[k][1]}"></span><span class="nm">${esc(s.label)}${s.nf?' ✱':''}</span><span class="nx">${esc(nx)}</span><span class="sub">${esc(s.city)} · ${fmt(s.total)} trout · ${md ? 'In month: '+esc(md) : s.dates.length+' date'+(s.dates.length>1?'s':'')}</span></button></li>`;
+  }).join('') : '<li class="empty">No sites match these filters.</li>';
+  if (fit && vis.length) map.fitBounds(L.latLngBounds(vis.map(s => [s.lat,s.lon])).pad(.15), {maxZoom:11});
+}
+render();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { drawBase(); render(); });
+new MutationObserver(() => { drawBase(); render(); }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+}
+</script>
+</body>
+</html>
