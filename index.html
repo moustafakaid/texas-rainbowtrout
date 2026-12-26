@@ -127,8 +127,8 @@ footer ul{margin:4px 0;padding-left:18px}
 </div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="tx.js?v=2"></script>
-<script src="data.js?v=2"></script>
+<script src="tx.js?v=3"></script>
+<script src="data.js?v=3"></script>
 <script>
 {
 const S = window.SITES, TX = window.TX;
@@ -158,9 +158,10 @@ const R = {
  'West Texas & Permian Basin':'Midland Ector Andrews Howard Ward Crane Winkler El Paso Brewster Presidio Jeff Davis Pecos Reeves Tom Green Irion Coke Mitchell Scurry Dawson Martin Glasscock Sterling Concho Runnels Upton Reagan Crockett Sutton Schleicher Nolan',
  'South Texas & Coastal Bend':'Nueces San Patricio Live Oak Victoria Maverick Bee Jim Wells Kleberg Webb Atascosa Karnes DeWitt Goliad Refugio Calhoun Jackson Lavaca Hidalgo Cameron Frio Zavala Dimmit La Salle McMullen Duval'
 };
-const C2R = {}; for (const [r,l] of Object.entries(R)) for (const c of l.split(/ (?=[A-Z])/)) C2R[c]=r;
-// handle two-word counties split above
-for (const [r,l] of Object.entries(R)) for (const c of ['Fort Bend','Van Zandt','Palo Pinto','Deaf Smith','El Paso','Jeff Davis','Tom Green','Live Oak','Jim Wells','La Salle','San Patricio','San Jacinto','Red River']) if (l.includes(c)) C2R[c]=r;
+// two-word county names are taken out first, so "Deaf Smith" does not also claim Smith County
+const TWO = ['Fort Bend','Van Zandt','Palo Pinto','Deaf Smith','El Paso','Jeff Davis','Tom Green','Live Oak','Jim Wells','La Salle','San Patricio','San Jacinto','Red River'];
+const C2R = {};
+for (const [r,l] of Object.entries(R)) { let rest = ' ' + l + ' '; for (const c of TWO) if (rest.includes(' ' + c + ' ')) { C2R[c] = r; rest = rest.replace(' ' + c + ' ', ' '); } for (const c of rest.trim().split(/\s+/)) C2R[c] = r; }
 const REGIONS = Object.keys(R);
 const regionOf = (c,lat,lon) => C2R[c] || (lon < -100.5 ? (lat > 33 ? 'Panhandle & South Plains' : 'West Texas & Permian Basin') : lat < 29.3 ? 'South Texas & Coastal Bend' : lon > -96 ? 'East Texas' : 'Central Texas');
 
